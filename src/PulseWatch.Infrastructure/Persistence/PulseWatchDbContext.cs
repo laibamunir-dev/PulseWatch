@@ -1,0 +1,132 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using PulseWatch.Domain.Entities;
+using PulseWatch.Infrastructure.Identity;
+
+namespace PulseWatch.Infrastructure.Persistence;
+
+public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
+{
+    public PulseWatchDbContext(DbContextOptions<PulseWatchDbContext> options) : base(options) { }
+
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
+    public DbSet<Client> Clients => Set<Client>();
+    public DbSet<MonitorTarget> Monitors => Set<MonitorTarget>();
+    public DbSet<MonitorCheck> MonitorChecks => Set<MonitorCheck>();
+    public DbSet<Incident> Incidents => Set<Incident>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        builder.Entity<Workspace>(entity =>
+        {
+            entity.ToTable("workspaces");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Slug).HasMaxLength(140).IsRequired();
+            entity.HasIndex(x => x.Slug).IsUnique();
+            entity.Property(x => x.Plan).HasConversion<string>().HasMaxLength(32);
+        });
+
+        builder.Entity<ApplicationUser>(entity =>
+        {
+            entity.Property(x => x.FullName).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Role).HasMaxLength(32).IsRequired();
+            entity.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Client>(entity =>
+        {
+            entity.ToTable("clients");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ContactEmail).HasMaxLength(256).IsRequired();
+            entity.Property(x => x.CompanyUrl).HasMaxLength(500);
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.WorkspaceId, x.IsActive });
+
+            entity.HasOne(x => x.Workspace)
+                .WithMany(w => w.Clients)
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<MonitorTarget>(entity =>
+        {
+            entity.ToTable("monitors");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.WorkspaceId).HasColumnName("workspace_id");
+            entity.Property(x => x.ClientId).HasColumnName("client_id");
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Url).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.MonitorType).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.HttpMethod).HasMaxLength(10).IsRequired();
+            entity.Property(x => x.ExpectedKeyword).HasMaxLength(256);
+            entity.Property(x => x.CurrentStatus).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.IsPaused).HasColumnName("is_paused");
+            entity.Property(x => x.NextCheckAtUtc).HasColumnName("next_check_at_utc");
+
+            entity.HasIndex(x => new { x.WorkspaceId, x.ClientId });
+            entity.HasIndex(x => new { x.IsPaused, x.NextCheckAtUtc });
+
+            entity.HasOne(x => x.Workspace)
+                .WithMany(w => w.Monitors)
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Client)
+                .WithMany(c => c.Monitors)
+                .HasForeignKey(x => x.ClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<MonitorCheck>(entity =>
+        {
+            entity.ToTable("monitor_checks");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FailureType).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.DiagnosticMessage).HasMaxLength(512);
+
+            entity.HasIndex(x => new { x.MonitorId, x.CheckedAtUtc }).IsDescending(false, true);
+
+            entity.HasOne(x => x.Monitor)
+                .WithMany(m => m.Checks)
+                .HasForeignKey(x => x.MonitorId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Incident>(entity =>
+        {
+            entity.ToTable("incidents");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.FailureType).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.DiagnosticSummary).HasMaxLength(512).IsRequired();
+            entity.Property(x => x.SuggestedAction).HasMaxLength(512).IsRequired();
+
+            entity.HasIndex(x => new { x.WorkspaceId, x.Status });
+            entity.HasIndex(x => new { x.MonitorId, x.Status });
+
+            entity.HasOne(x => x.Monitor)
+                .WithMany(m => m.Incidents)
+                .HasForeignKey(x => x.MonitorId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<RefreshToken>(entity =>
+        {
+            entity.ToTable("refresh_tokens");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => x.UserId);
+        });
+    }
+}

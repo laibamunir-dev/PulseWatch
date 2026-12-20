@@ -1,0 +1,92 @@
+using PulseWatch.Application.Common;
+using PulseWatch.Domain.Entities;
+using PulseWatch.Domain.Enums;
+
+namespace PulseWatch.Application.Abstractions;
+
+public interface ICurrentUserService
+{
+    Guid UserId { get; }
+    Guid WorkspaceId { get; }
+    string Email { get; }
+    string Role { get; }
+    bool IsAuthenticated { get; }
+}
+
+public sealed record AuthTokenResponse(
+    string AccessToken,
+    string RefreshToken,
+    DateTime AccessTokenExpiresAtUtc,
+    Guid UserId,
+    Guid WorkspaceId,
+    string WorkspaceName,
+    string FullName,
+    string Email,
+    string Role);
+
+public interface IIdentityService
+{
+    Task<Result<AuthTokenResponse>> RegisterAgencyOwnerAsync(
+        string workspaceName,
+        string fullName,
+        string email,
+        string password,
+        CancellationToken ct);
+
+    Task<Result<AuthTokenResponse>> LoginAsync(
+        string email,
+        string password,
+        CancellationToken ct);
+
+    Task<Result<AuthTokenResponse>> RefreshTokenAsync(
+        string refreshToken,
+        CancellationToken ct);
+}
+
+public sealed record HttpMonitorCheckResult(
+    bool IsSuccess,
+    int? StatusCode,
+    int ResponseTimeMs,
+    FailureType FailureType,
+    string? DiagnosticMessage,
+    DateTime? SslExpiresAtUtc,
+    DateTime CheckedAtUtc);
+
+public interface IMonitorHttpChecker
+{
+    Task<HttpMonitorCheckResult> ExecuteCheckAsync(MonitorTarget monitor, CancellationToken ct);
+}
+
+public interface ISsrfUrlValidator
+{
+    Task<(bool IsAllowed, string? Reason)> ValidateUrlAsync(string url, CancellationToken ct);
+}
+
+public sealed record MonitorStatusBroadcast(
+    Guid WorkspaceId,
+    Guid ClientId,
+    Guid MonitorId,
+    string MonitorName,
+    MonitorStatus Status,
+    int? StatusCode,
+    int ResponseTimeMs,
+    FailureType FailureType,
+    string? DiagnosticMessage,
+    DateTime CheckedAtUtc);
+
+public sealed record IncidentBroadcast(
+    Guid WorkspaceId,
+    Guid MonitorId,
+    Guid IncidentId,
+    string MonitorName,
+    IncidentStatus Status,
+    FailureType FailureType,
+    string DiagnosticSummary,
+    string SuggestedAction,
+    DateTime OccurredAtUtc);
+
+public interface IMonitorRealtimeNotifier
+{
+    Task NotifyMonitorCheckedAsync(MonitorStatusBroadcast payload, CancellationToken ct);
+    Task NotifyIncidentChangedAsync(IncidentBroadcast payload, CancellationToken ct);
+}

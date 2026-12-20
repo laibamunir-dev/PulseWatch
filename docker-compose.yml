@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pulsewatch-postgres
+    environment:
+      POSTGRES_DB: pulsewatch
+      POSTGRES_USER: pulsewatch
+      POSTGRES_PASSWORD: pulsewatch_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulsewatch -d pulsewatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: pulsewatch-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pulsewatch-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=pulsewatch;Username=pulsewatch;Password=pulsewatch_dev_password"
+      ConnectionStrings__Redis: "redis:6379"
+      Jwt__SecretKey: "PulseWatch_SuperSecret_DevKey_ChangeInProduction_2026!!"
+      Jwt__Issuer: "PulseWatch"
+      Jwt__Audience: "PulseWatch.Clients"
+      Jwt__AccessTokenExpirationMinutes: "30"
+      Jwt__RefreshTokenExpirationDays: "7"
+      Monitoring__EnableBackgroundWorker: "true"
+
+volumes:
+  postgres_data:
