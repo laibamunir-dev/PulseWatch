@@ -94,3 +94,21 @@ public enum StatusPageOverallState
     Degraded = 2,
     MajorOutage = 3
 }
+
+public enum MaintenanceCategory
+{
+    BugFix = 1,
+    SecurityPatch = 2,
+    DependencyUpdate = 3,
+    PerformanceTuning = 4,
+    Infrastructure = 5,
+    SslRenewal = 6,
+    Other = 7
+}
+
+public enum MaintenanceLogStatus
+{
+    Planned = 1,
+    InProgress = 2,
+    Completed = 3
+}

@@ -7,6 +7,7 @@ using PulseWatch.Infrastructure.Alerting;
 using PulseWatch.Infrastructure.Identity;
 using PulseWatch.Infrastructure.Monitoring;
 using PulseWatch.Infrastructure.Persistence;
+using PulseWatch.Infrastructure.Reporting;
 
 namespace PulseWatch.Infrastructure;
 
@@ -62,11 +63,13 @@ public static class DependencyInjection
         services.AddScoped<IAlertChannelRepository, AlertChannelRepository>();
         services.AddScoped<IStatusPageRepository, StatusPageRepository>();
         services.AddScoped<IAnalyticsRepository, AnalyticsRepository>();
+        services.AddScoped<IMaintenanceLogRepository, MaintenanceLogRepository>();
 
         services.AddSingleton<ISsrfUrlValidator, SsrfUrlValidator>();
         services.AddSingleton<IMonitorHttpChecker, SsrfSafeHttpMonitorClient>();
         services.AddSingleton<ISslCertificateInspector, SsrfSafeSslCertificateInspector>();
         services.AddSingleton<IAlertNotificationDispatcher, AlertNotificationDispatcher>();
+        services.AddSingleton<IClientPdfReportGenerator, QuestPdfClientReportGenerator>();
 
         return services;
     }

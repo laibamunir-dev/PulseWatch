@@ -41,10 +41,15 @@ docker compose up --build
 - **Public & Private Branded Status Pages:** Create agency-wide or client-specific branded status pages (`/api/v1/status-pages`) with custom slugs, colors, logos, optional private access tokens, and an anonymous live viewer (`/api/v1/public/status/{slug}`).
 - **30/60/90-Day Uptime Analytics & Daily Rollups:** Hourly `DailyUptimeRollupWorkerService` pre-aggregates `DailyUptimeSummary` records, powering fast monitor and client reliability reports (`/api/v1/analytics/monitors/{id}` & `/api/v1/analytics/clients/{id}`).
 
+## Phase 4 Features Implemented
+- **Client Maintenance Management:** Track planned, in-progress, and completed maintenance activities (`/api/v1/maintenance-logs`), categorize work (`BugFix`, `SecurityPatch`, `SslRenewal`, etc.), link logs to specific monitors/incidents, log time spent, and control client visibility.
+- **Read-Only Client Portal:** Enable/disable tokenized client portals (`/api/v1/clients/{id}/portal/enable`) giving clients zero-password read-only access (`/api/v1/portal/{portalSlug}?token=...`) to their live website health, uptime stats, recent incidents, and maintenance history.
+- **Downloadable Branded PDF Reports (`QuestPDF`):** Generate executive A4 PDF reliability & maintenance reports for any client (`/api/v1/analytics/clients/{id}/report.pdf` and `/api/v1/portal/{portalSlug}/report.pdf`).
+
 ## Roadmap
 - **Phase 1 (Done):** Auth, Workspaces, Clients, Monitors, SSRF-safe Background Worker, Failure Verification, Diagnostics, Agency Overview, SignalR.
 - **Phase 2 (Done):** Incident assignment, status workflow & timeline, enriched diagnostics, Maintenance windows, dedicated SSL certificate monitoring.
 - **Phase 3 (Done):** Email/Discord/Slack/Webhook alerts with Polly retries, Public/Private Status Pages, Daily Uptime Rollups & 30/60/90-day Analytics.
-- **Phase 4:** Client Maintenance Logs, Read-Only Client Portal, Downloadable PDF Reports (QuestPDF).
+- **Phase 4 (Done):** Client Maintenance Logs, Read-Only Client Portal, Downloadable PDF Reports (`QuestPDF`).
 - **Phase 5:** GitHub Deployment Webhooks + Deployment-to-Incident Correlation, API Keys & Public API.
 - **Phase 6:** Plans/Usage Limits & Production Deployment.

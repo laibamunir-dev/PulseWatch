@@ -142,3 +142,50 @@ public interface IAlertNotificationDispatcher
     Task<AlertDeliveryResult> SendToChannelAsync(AlertChannel channel, AlertDispatchPayload payload, CancellationToken ct);
     Task DispatchMatchingAlertsAsync(AlertDispatchPayload payload, CancellationToken ct);
 }
+
+public sealed record ClientPdfMonitorRow(
+    string MonitorName,
+    string Url,
+    string CurrentStatus,
+    double UptimePercentage,
+    double AverageResponseTimeMs,
+    int IncidentCount,
+    int TotalDowntimeSeconds,
+    string SslHealth);
+
+public sealed record ClientPdfIncidentRow(
+    string MonitorName,
+    string FailureType,
+    string Status,
+    DateTime StartedAtUtc,
+    int DurationSeconds,
+    string DiagnosticSummary);
+
+public sealed record ClientPdfMaintenanceRow(
+    DateTime PerformedAtUtc,
+    string Category,
+    string Title,
+    string Status,
+    string WorkSummary,
+    int? TimeSpentMinutes);
+
+public sealed record ClientPdfReportData(
+    string AgencyName,
+    string ClientName,
+    string ClientEmail,
+    int PeriodDays,
+    DateTime GeneratedAtUtc,
+    double OverallUptimePercentage,
+    double AverageResponseTimeMs,
+    int TotalMonitors,
+    int TotalIncidents,
+    int TotalDowntimeSeconds,
+    int CompletedMaintenanceCount,
+    List<ClientPdfMonitorRow> Monitors,
+    List<ClientPdfIncidentRow> Incidents,
+    List<ClientPdfMaintenanceRow> MaintenanceLogs);
+
+public interface IClientPdfReportGenerator
+{
+    byte[] Generate(ClientPdfReportData data);
+}

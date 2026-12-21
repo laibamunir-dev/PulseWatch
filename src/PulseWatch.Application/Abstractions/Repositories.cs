@@ -12,6 +12,8 @@ public interface IClientRepository
 {
     Task<List<Client>> GetByWorkspaceAsync(Guid workspaceId, bool includeInactive, CancellationToken ct);
     Task<Client?> GetByIdAsync(Guid workspaceId, Guid clientId, CancellationToken ct);
+    Task<Client?> GetByPortalSlugAsync(string portalSlug, CancellationToken ct);
+    Task<bool> PortalSlugExistsAsync(string portalSlug, Guid? excludeClientId, CancellationToken ct);
     Task AddAsync(Client client, CancellationToken ct);
 }
 
@@ -103,4 +105,21 @@ public interface IAnalyticsRepository
 {
     Task<List<DailyUptimePoint>> GetMonitorDailyUptimeAsync(Guid monitorId, DateOnly startDateUtc, DateOnly endDateUtc, CancellationToken ct);
     Task UpsertDailyRollupsForDateAsync(DateOnly dateUtc, CancellationToken ct);
+}
+
+public interface IMaintenanceLogRepository
+{
+    Task<List<MaintenanceLog>> GetByWorkspaceAsync(
+        Guid workspaceId,
+        Guid? clientId,
+        Guid? monitorId,
+        MaintenanceLogStatus? status,
+        MaintenanceCategory? category,
+        int take,
+        CancellationToken ct);
+
+    Task<List<MaintenanceLog>> GetClientVisibleAsync(Guid clientId, DateTime sinceUtc, int take, CancellationToken ct);
+    Task<MaintenanceLog?> GetByIdAsync(Guid workspaceId, Guid logId, CancellationToken ct);
+    Task AddAsync(MaintenanceLog log, CancellationToken ct);
+    void Remove(MaintenanceLog log);
 }

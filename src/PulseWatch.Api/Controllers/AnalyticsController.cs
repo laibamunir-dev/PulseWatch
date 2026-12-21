@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PulseWatch.Application.Features.Analytics;
+using PulseWatch.Application.Features.ClientPortal;
 
 namespace PulseWatch.Api.Controllers;
 
@@ -26,4 +27,19 @@ public sealed class AnalyticsController : ApiControllerBase
         [FromQuery] int days = 30,
         CancellationToken ct = default) =>
         ToActionResult(await _sender.Send(new GetClientUptimeReportQuery(clientId, days), ct));
+
+    [HttpGet("clients/{clientId:guid}/report.pdf")]
+    public async Task<IActionResult> DownloadClientPdfReport(
+        Guid clientId,
+        [FromQuery] int days = 30,
+        CancellationToken ct = default)
+    {
+        var result = await _sender.Send(new GenerateClientPdfReportQuery(clientId, days), ct);
+        if (result.IsFailure)
+        {
+            return ToActionResult(result);
+        }
+
+        return File(result.Value.Content, "application/pdf", result.Value.FileName);
+    }
 }

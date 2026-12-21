@@ -57,8 +57,19 @@ public sealed class ClientRepository : IClientRepository
 
     public Task<Client?> GetByIdAsync(Guid workspaceId, Guid clientId, CancellationToken ct) =>
         _db.Clients
+            .Include(c => c.Workspace)
             .Include(c => c.Monitors)
             .FirstOrDefaultAsync(c => c.WorkspaceId == workspaceId && c.Id == clientId, ct);
+
+    public Task<Client?> GetByPortalSlugAsync(string portalSlug, CancellationToken ct) =>
+        _db.Clients
+            .Include(c => c.Workspace)
+            .Include(c => c.Monitors)
+            .FirstOrDefaultAsync(c => c.PortalSlug == portalSlug, ct);
+
+    public Task<bool> PortalSlugExistsAsync(string portalSlug, Guid? excludeClientId, CancellationToken ct) =>
+        _db.Clients.AnyAsync(c =>
+            c.PortalSlug == portalSlug && (!excludeClientId.HasValue || c.Id != excludeClientId.Value), ct);
 
     public Task AddAsync(Client client, CancellationToken ct) =>
         _db.Clients.AddAsync(client, ct).AsTask();

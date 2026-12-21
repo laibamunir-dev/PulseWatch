@@ -22,6 +22,7 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
     public DbSet<StatusPage> StatusPages => Set<StatusPage>();
     public DbSet<StatusPageMonitor> StatusPageMonitors => Set<StatusPageMonitor>();
     public DbSet<DailyUptimeSummary> DailyUptimeSummaries => Set<DailyUptimeSummary>();
+    public DbSet<MaintenanceLog> MaintenanceLogs => Set<MaintenanceLog>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -56,7 +57,10 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
             entity.Property(x => x.ContactEmail).HasMaxLength(256).IsRequired();
             entity.Property(x => x.CompanyUrl).HasMaxLength(500);
             entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.Property(x => x.PortalSlug).HasMaxLength(140);
+            entity.Property(x => x.PortalAccessToken).HasMaxLength(128);
             entity.HasIndex(x => new { x.WorkspaceId, x.IsActive });
+            entity.HasIndex(x => x.PortalSlug).IsUnique();
 
             entity.HasOne(x => x.Workspace)
                 .WithMany(w => w.Clients)
@@ -270,6 +274,40 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
                 .WithMany()
                 .HasForeignKey(x => x.MonitorId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<MaintenanceLog>(entity =>
+        {
+            entity.ToTable("maintenance_logs");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Category).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Description).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.WorkPerformed).HasMaxLength(3000);
+            entity.Property(x => x.AssignedToName).HasMaxLength(120);
+
+            entity.HasIndex(x => new { x.WorkspaceId, x.ClientId, x.PerformedAtUtc }).IsDescending(false, false, true);
+
+            entity.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Client)
+                .WithMany()
+                .HasForeignKey(x => x.ClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Monitor)
+                .WithMany()
+                .HasForeignKey(x => x.MonitorId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.Incident)
+                .WithMany()
+                .HasForeignKey(x => x.IncidentId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }
