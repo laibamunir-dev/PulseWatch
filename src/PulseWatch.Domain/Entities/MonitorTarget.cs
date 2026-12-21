@@ -28,6 +28,12 @@ public sealed class MonitorTarget : BaseEntity
     public DateTime? LastCheckedAtUtc { get; private set; }
     public DateTime NextCheckAtUtc { get; private set; } = DateTime.UtcNow;
     public DateTime? SslExpiresAtUtc { get; private set; }
+    public DateTime? SslValidFromUtc { get; private set; }
+    public string? SslIssuer { get; private set; }
+    public string? SslSubject { get; private set; }
+    public bool? SslIsValid { get; private set; }
+    public string? SslError { get; private set; }
+    public DateTime? LastSslCheckedAtUtc { get; private set; }
 
     public Workspace Workspace { get; private set; } = default!;
     public Client Client { get; private set; } = default!;
@@ -119,5 +125,60 @@ public sealed class MonitorTarget : BaseEntity
             NextCheckAtUtc = DateTime.UtcNow;
         }
         MarkUpdated();
+    }
+
+    public void RecordSslInspection(
+        bool isValid,
+        string? issuer,
+        string? subject,
+        DateTime? validFromUtc,
+        DateTime? expiresAtUtc,
+        string? error,
+        DateTime checkedAtUtc)
+    {
+        SslIsValid = isValid;
+        SslIssuer = issuer;
+        SslSubject = subject;
+        SslValidFromUtc = validFromUtc;
+        SslExpiresAtUtc = expiresAtUtc;
+        SslError = error;
+        LastSslCheckedAtUtc = checkedAtUtc;
+        MarkUpdated();
+    }
+
+    public SslHealthStatus GetSslHealthStatus(DateTime utcNow)
+    {
+        if (!Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return SslHealthStatus.NotApplicable;
+        }
+
+        if (SslIsValid == false)
+        {
+            return SslHealthStatus.Invalid;
+        }
+
+        if (!SslExpiresAtUtc.HasValue)
+        {
+            return SslHealthStatus.Pending;
+        }
+
+        var remaining = SslExpiresAtUtc.Value - utcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            return SslHealthStatus.Expired;
+        }
+
+        if (remaining <= TimeSpan.FromDays(7))
+        {
+            return SslHealthStatus.Critical;
+        }
+
+        if (remaining <= TimeSpan.FromDays(30))
+        {
+            return SslHealthStatus.ExpiringSoon;
+        }
+
+        return SslHealthStatus.Healthy;
     }
 }

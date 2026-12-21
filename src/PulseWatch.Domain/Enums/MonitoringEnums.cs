@@ -37,6 +37,34 @@ public enum IncidentStatus
     Resolved = 3
 }
 
+public enum IncidentEventType
+{
+    Opened = 1,
+    StatusChanged = 2,
+    Assigned = 3,
+    NoteAdded = 4,
+    AutoResolved = 5,
+    ManuallyResolved = 6
+}
+
+public enum SslHealthStatus
+{
+    NotApplicable = 0,
+    Healthy = 1,
+    ExpiringSoon = 2,
+    Critical = 3,
+    Expired = 4,
+    Invalid = 5,
+    Pending = 6
+}
+
+public enum MaintenanceScope
+{
+    Workspace = 1,
+    Client = 2,
+    Monitor = 3
+}
+
 public enum WorkspacePlan
 {
     Free = 1,

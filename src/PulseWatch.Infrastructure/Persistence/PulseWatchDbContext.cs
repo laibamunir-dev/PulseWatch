@@ -15,6 +15,8 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
     public DbSet<MonitorTarget> Monitors => Set<MonitorTarget>();
     public DbSet<MonitorCheck> MonitorChecks => Set<MonitorCheck>();
     public DbSet<Incident> Incidents => Set<Incident>();
+    public DbSet<IncidentTimelineEvent> IncidentTimelineEvents => Set<IncidentTimelineEvent>();
+    public DbSet<MaintenanceWindow> MaintenanceWindows => Set<MaintenanceWindow>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -72,6 +74,9 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
             entity.Property(x => x.CurrentStatus).HasConversion<string>().HasMaxLength(32);
             entity.Property(x => x.IsPaused).HasColumnName("is_paused");
             entity.Property(x => x.NextCheckAtUtc).HasColumnName("next_check_at_utc");
+            entity.Property(x => x.SslIssuer).HasMaxLength(300);
+            entity.Property(x => x.SslSubject).HasMaxLength(300);
+            entity.Property(x => x.SslError).HasMaxLength(512);
 
             entity.HasIndex(x => new { x.WorkspaceId, x.ClientId });
             entity.HasIndex(x => new { x.IsPaused, x.NextCheckAtUtc });
@@ -110,12 +115,56 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
             entity.Property(x => x.FailureType).HasConversion<string>().HasMaxLength(32);
             entity.Property(x => x.DiagnosticSummary).HasMaxLength(512).IsRequired();
             entity.Property(x => x.SuggestedAction).HasMaxLength(512).IsRequired();
+            entity.Property(x => x.AssignedToName).HasMaxLength(120);
+            entity.Property(x => x.ResolutionNote).HasMaxLength(1000);
 
             entity.HasIndex(x => new { x.WorkspaceId, x.Status });
             entity.HasIndex(x => new { x.MonitorId, x.Status });
 
             entity.HasOne(x => x.Monitor)
                 .WithMany(m => m.Incidents)
+                .HasForeignKey(x => x.MonitorId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<IncidentTimelineEvent>(entity =>
+        {
+            entity.ToTable("incident_timeline_events");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.EventType).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Message).HasMaxLength(1500).IsRequired();
+            entity.Property(x => x.ActorName).HasMaxLength(120).IsRequired();
+
+            entity.HasIndex(x => new { x.IncidentId, x.OccurredAtUtc });
+
+            entity.HasOne(x => x.Incident)
+                .WithMany(i => i.TimelineEvents)
+                .HasForeignKey(x => x.IncidentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<MaintenanceWindow>(entity =>
+        {
+            entity.ToTable("maintenance_windows");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Scope).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Title).HasMaxLength(140).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+
+            entity.HasIndex(x => new { x.WorkspaceId, x.IsCancelled, x.StartsAtUtc, x.EndsAtUtc });
+
+            entity.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Client)
+                .WithMany()
+                .HasForeignKey(x => x.ClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Monitor)
+                .WithMany()
                 .HasForeignKey(x => x.MonitorId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

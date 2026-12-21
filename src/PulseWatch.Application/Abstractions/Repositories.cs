@@ -35,12 +35,34 @@ public interface IMonitorRepository
     void Remove(MonitorTarget monitor);
     Task AddCheckAsync(MonitorCheck check, CancellationToken ct);
     Task<double> CalculateUptimePercentageAsync(Guid monitorId, DateTime sinceUtc, CancellationToken ct);
+    Task<DateTime?> GetLastSuccessfulCheckTimeAsync(Guid monitorId, CancellationToken ct);
     Task<List<Guid>> ClaimDueMonitorIdsAsync(int batchSize, TimeSpan leaseDuration, CancellationToken ct);
+    Task<List<MonitorTarget>> GetHttpsMonitorsDueForSslCheckAsync(DateTime olderThanUtc, int batchSize, CancellationToken ct);
 }
 
 public interface IIncidentRepository
 {
     Task<List<Incident>> GetActiveByWorkspaceAsync(Guid workspaceId, CancellationToken ct);
+
+    Task<List<Incident>> GetByWorkspaceAsync(
+        Guid workspaceId,
+        IncidentStatus? status,
+        Guid? monitorId,
+        Guid? clientId,
+        int take,
+        CancellationToken ct);
+
+    Task<Incident?> GetByIdWithTimelineAsync(Guid workspaceId, Guid incidentId, CancellationToken ct);
     Task<Incident?> GetOpenForMonitorAsync(Guid monitorId, CancellationToken ct);
+    Task<int> CountRecentForMonitorAsync(Guid monitorId, DateTime sinceUtc, CancellationToken ct);
     Task AddAsync(Incident incident, CancellationToken ct);
+    Task AddTimelineEventAsync(IncidentTimelineEvent timelineEvent, CancellationToken ct);
+}
+
+public interface IMaintenanceWindowRepository
+{
+    Task<List<MaintenanceWindow>> GetByWorkspaceAsync(Guid workspaceId, bool activeOnly, CancellationToken ct);
+    Task<MaintenanceWindow?> GetByIdAsync(Guid workspaceId, Guid windowId, CancellationToken ct);
+    Task<bool> HasActiveWindowAsync(Guid workspaceId, Guid clientId, Guid monitorId, DateTime utcNow, CancellationToken ct);
+    Task AddAsync(MaintenanceWindow window, CancellationToken ct);
 }

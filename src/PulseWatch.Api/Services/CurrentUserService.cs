@@ -22,6 +22,8 @@ public sealed class CurrentUserService : ICurrentUserService
 
     public Guid WorkspaceId => TryParseGuid(User?.FindFirstValue("workspace_id"));
 
+    public string FullName => User?.FindFirstValue("full_name") ?? Email;
+
     public string Email => User?.FindFirstValue(ClaimTypes.Email)
         ?? User?.FindFirstValue(JwtRegisteredClaimNames.Email)
         ?? string.Empty;

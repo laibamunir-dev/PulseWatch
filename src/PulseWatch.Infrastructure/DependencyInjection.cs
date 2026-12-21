@@ -51,13 +51,16 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IWorkspaceMemberLookup, WorkspaceMemberLookup>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IClientRepository, ClientRepository>();
         services.AddScoped<IMonitorRepository, MonitorRepository>();
         services.AddScoped<IIncidentRepository, IncidentRepository>();
+        services.AddScoped<IMaintenanceWindowRepository, MaintenanceWindowRepository>();
 
         services.AddSingleton<ISsrfUrlValidator, SsrfUrlValidator>();
         services.AddSingleton<IMonitorHttpChecker, SsrfSafeHttpMonitorClient>();
+        services.AddSingleton<ISslCertificateInspector, SsrfSafeSslCertificateInspector>();
 
         return services;
     }

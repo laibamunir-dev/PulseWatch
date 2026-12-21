@@ -15,6 +15,26 @@ public sealed class UnitOfWork : IUnitOfWork
     public Task<int> SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
 }
 
+public sealed class WorkspaceMemberLookup : IWorkspaceMemberLookup
+{
+    private readonly PulseWatchDbContext _db;
+
+    public WorkspaceMemberLookup(PulseWatchDbContext db) => _db = db;
+
+    public Task<List<WorkspaceMemberDto>> GetMembersAsync(Guid workspaceId, CancellationToken ct) =>
+        _db.Users
+            .Where(u => u.WorkspaceId == workspaceId)
+            .OrderBy(u => u.FullName)
+            .Select(u => new WorkspaceMemberDto(u.Id, u.FullName, u.Email ?? string.Empty, u.Role))
+            .ToListAsync(ct);
+
+    public Task<WorkspaceMemberDto?> GetMemberByIdAsync(Guid workspaceId, Guid userId, CancellationToken ct) =>
+        _db.Users
+            .Where(u => u.WorkspaceId == workspaceId && u.Id == userId)
+            .Select(u => new WorkspaceMemberDto(u.Id, u.FullName, u.Email ?? string.Empty, u.Role))
+            .FirstOrDefaultAsync(ct);
+}
+
 public sealed class ClientRepository : IClientRepository
 {
     private readonly PulseWatchDbContext _db;
@@ -123,6 +143,25 @@ public sealed class MonitorRepository : IMonitorRepository
         return Math.Round((double)stats.Success / stats.Total * 100.0, 2);
     }
 
+    public Task<DateTime?> GetLastSuccessfulCheckTimeAsync(Guid monitorId, CancellationToken ct) =>
+        _db.MonitorChecks
+            .Where(c => c.MonitorId == monitorId && c.IsSuccess)
+            .OrderByDescending(c => c.CheckedAtUtc)
+            .Select(c => (DateTime?)c.CheckedAtUtc)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<List<MonitorTarget>> GetHttpsMonitorsDueForSslCheckAsync(
+        DateTime olderThanUtc,
+        int batchSize,
+        CancellationToken ct) =>
+        _db.Monitors
+            .Where(m => !m.IsPaused
+                && EF.Functions.ILike(m.Url, "https://%")
+                && (m.LastSslCheckedAtUtc == null || m.LastSslCheckedAtUtc <= olderThanUtc))
+            .OrderBy(m => m.LastSslCheckedAtUtc)
+            .Take(batchSize)
+            .ToListAsync(ct);
+
     /// <summary>
     /// Atomically claims due monitors using PostgreSQL FOR UPDATE SKIP LOCKED
     /// so multiple worker instances never execute duplicate checks simultaneously.
@@ -196,12 +235,106 @@ public sealed class IncidentRepository : IIncidentRepository
             .OrderByDescending(i => i.StartedAtUtc)
             .ToListAsync(ct);
 
+    public Task<List<Incident>> GetByWorkspaceAsync(
+        Guid workspaceId,
+        IncidentStatus? status,
+        Guid? monitorId,
+        Guid? clientId,
+        int take,
+        CancellationToken ct)
+    {
+        var query = _db.Incidents
+            .Include(i => i.Monitor)
+                .ThenInclude(m => m.Client)
+            .Where(i => i.WorkspaceId == workspaceId);
+
+        if (status.HasValue)
+        {
+            query = query.Where(i => i.Status == status.Value);
+        }
+
+        if (monitorId.HasValue)
+        {
+            query = query.Where(i => i.MonitorId == monitorId.Value);
+        }
+
+        if (clientId.HasValue)
+        {
+            query = query.Where(i => i.Monitor.ClientId == clientId.Value);
+        }
+
+        return query
+            .OrderByDescending(i => i.StartedAtUtc)
+            .Take(take)
+            .ToListAsync(ct);
+    }
+
+    public Task<Incident?> GetByIdWithTimelineAsync(Guid workspaceId, Guid incidentId, CancellationToken ct) =>
+        _db.Incidents
+            .Include(i => i.Monitor)
+                .ThenInclude(m => m.Client)
+            .Include(i => i.TimelineEvents)
+            .FirstOrDefaultAsync(i => i.WorkspaceId == workspaceId && i.Id == incidentId, ct);
+
     public Task<Incident?> GetOpenForMonitorAsync(Guid monitorId, CancellationToken ct) =>
         _db.Incidents
+            .Include(i => i.TimelineEvents)
             .Where(i => i.MonitorId == monitorId && i.Status != IncidentStatus.Resolved)
             .OrderByDescending(i => i.StartedAtUtc)
             .FirstOrDefaultAsync(ct);
 
+    public Task<int> CountRecentForMonitorAsync(Guid monitorId, DateTime sinceUtc, CancellationToken ct) =>
+        _db.Incidents.CountAsync(i => i.MonitorId == monitorId && i.StartedAtUtc >= sinceUtc, ct);
+
     public Task AddAsync(Incident incident, CancellationToken ct) =>
         _db.Incidents.AddAsync(incident, ct).AsTask();
+
+    public Task AddTimelineEventAsync(IncidentTimelineEvent timelineEvent, CancellationToken ct) =>
+        _db.IncidentTimelineEvents.AddAsync(timelineEvent, ct).AsTask();
+}
+
+public sealed class MaintenanceWindowRepository : IMaintenanceWindowRepository
+{
+    private readonly PulseWatchDbContext _db;
+
+    public MaintenanceWindowRepository(PulseWatchDbContext db) => _db = db;
+
+    public Task<List<MaintenanceWindow>> GetByWorkspaceAsync(Guid workspaceId, bool activeOnly, CancellationToken ct)
+    {
+        var query = _db.MaintenanceWindows
+            .Include(w => w.Client)
+            .Include(w => w.Monitor)
+            .Where(w => w.WorkspaceId == workspaceId);
+
+        if (activeOnly)
+        {
+            var now = DateTime.UtcNow;
+            query = query.Where(w => !w.IsCancelled && w.EndsAtUtc >= now);
+        }
+
+        return query.OrderByDescending(w => w.StartsAtUtc).ToListAsync(ct);
+    }
+
+    public Task<MaintenanceWindow?> GetByIdAsync(Guid workspaceId, Guid windowId, CancellationToken ct) =>
+        _db.MaintenanceWindows
+            .FirstOrDefaultAsync(w => w.WorkspaceId == workspaceId && w.Id == windowId, ct);
+
+    public Task<bool> HasActiveWindowAsync(
+        Guid workspaceId,
+        Guid clientId,
+        Guid monitorId,
+        DateTime utcNow,
+        CancellationToken ct) =>
+        _db.MaintenanceWindows.AnyAsync(w =>
+            w.WorkspaceId == workspaceId
+            && !w.IsCancelled
+            && w.StartsAtUtc <= utcNow
+            && w.EndsAtUtc >= utcNow
+            && (w.Scope == MaintenanceScope.Workspace
+                || (w.Scope == MaintenanceScope.Client && w.ClientId == clientId)
+                || (w.Scope == MaintenanceScope.Monitor && w.MonitorId == monitorId)),
+            ct);
+
+    public Task AddAsync(MaintenanceWindow window, CancellationToken ct) =>
+        _db.MaintenanceWindows.AddAsync(window, ct).AsTask();
 }

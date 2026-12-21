@@ -11,6 +11,7 @@ public static class DependencyInjection
         services.AddSingleton<MonitorJobChannel>();
         services.AddHostedService<MonitorSchedulerService>();
         services.AddHostedService<MonitorExecutionWorkerService>();
+        services.AddHostedService<SslMonitorWorkerService>();
         return services;
     }
 }

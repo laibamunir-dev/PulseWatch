@@ -8,6 +8,7 @@ public interface ICurrentUserService
 {
     Guid UserId { get; }
     Guid WorkspaceId { get; }
+    string FullName { get; }
     string Email { get; }
     string Role { get; }
     bool IsAuthenticated { get; }
@@ -23,6 +24,18 @@ public sealed record AuthTokenResponse(
     string FullName,
     string Email,
     string Role);
+
+public sealed record WorkspaceMemberDto(
+    Guid UserId,
+    string FullName,
+    string Email,
+    string Role);
+
+public interface IWorkspaceMemberLookup
+{
+    Task<List<WorkspaceMemberDto>> GetMembersAsync(Guid workspaceId, CancellationToken ct);
+    Task<WorkspaceMemberDto?> GetMemberByIdAsync(Guid workspaceId, Guid userId, CancellationToken ct);
+}
 
 public interface IIdentityService
 {
@@ -55,6 +68,20 @@ public sealed record HttpMonitorCheckResult(
 public interface IMonitorHttpChecker
 {
     Task<HttpMonitorCheckResult> ExecuteCheckAsync(MonitorTarget monitor, CancellationToken ct);
+}
+
+public sealed record SslInspectionResult(
+    bool IsValid,
+    string? Issuer,
+    string? Subject,
+    DateTime? ValidFromUtc,
+    DateTime? ExpiresAtUtc,
+    string? Error,
+    DateTime CheckedAtUtc);
+
+public interface ISslCertificateInspector
+{
+    Task<SslInspectionResult> InspectAsync(string url, CancellationToken ct);
 }
 
 public interface ISsrfUrlValidator

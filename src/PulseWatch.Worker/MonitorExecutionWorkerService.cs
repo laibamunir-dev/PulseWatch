@@ -74,6 +74,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var monitorRepo = scope.ServiceProvider.GetRequiredService<IMonitorRepository>();
         var incidentRepo = scope.ServiceProvider.GetRequiredService<IIncidentRepository>();
+        var maintenanceRepo = scope.ServiceProvider.GetRequiredService<IMaintenanceWindowRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var monitor = await monitorRepo.GetByIdForWorkerAsync(monitorId, ct);
@@ -105,31 +106,52 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
 
         if (transition.ShouldOpenIncident)
         {
-            var recommendation = FailureDiagnosticAdvisor.Build(
-                checkResult.FailureType,
-                checkResult.StatusCode,
-                checkResult.ResponseTimeMs,
-                checkResult.DiagnosticMessage);
-
-            changedIncident = new Incident(
+            var inMaintenance = await maintenanceRepo.HasActiveWindowAsync(
                 monitor.WorkspaceId,
+                monitor.ClientId,
                 monitor.Id,
-                checkResult.FailureType,
-                recommendation.Summary,
-                recommendation.SuggestedAction,
-                checkResult.CheckedAtUtc);
+                checkResult.CheckedAtUtc,
+                ct);
 
-            await incidentRepo.AddAsync(changedIncident, ct);
-            _logger.LogWarning(
-                "Incident opened for monitor {MonitorName} ({MonitorId}): {Summary}",
-                monitor.Name, monitor.Id, recommendation.Summary);
+            if (inMaintenance)
+            {
+                _logger.LogInformation(
+                    "Suppressed incident for monitor {MonitorName} ({MonitorId}) because a planned maintenance window is active.",
+                    monitor.Name, monitor.Id);
+            }
+            else
+            {
+                var previousSuccess = await monitorRepo.GetLastSuccessfulCheckTimeAsync(monitor.Id, ct);
+                var recommendation = FailureDiagnosticAdvisor.Build(
+                    checkResult.FailureType,
+                    checkResult.StatusCode,
+                    checkResult.ResponseTimeMs,
+                    checkResult.DiagnosticMessage);
+
+                changedIncident = new Incident(
+                    monitor.WorkspaceId,
+                    monitor.Id,
+                    checkResult.FailureType,
+                    recommendation.Summary,
+                    recommendation.SuggestedAction,
+                    checkResult.CheckedAtUtc,
+                    checkResult.StatusCode,
+                    checkResult.ResponseTimeMs,
+                    previousSuccess);
+
+                await incidentRepo.AddAsync(changedIncident, ct);
+                _logger.LogWarning(
+                    "Incident opened for monitor {MonitorName} ({MonitorId}): {Summary}",
+                    monitor.Name, monitor.Id, recommendation.Summary);
+            }
         }
         else if (transition.ShouldResolveIncident)
         {
             var openIncident = await incidentRepo.GetOpenForMonitorAsync(monitor.Id, ct);
             if (openIncident is not null)
             {
-                openIncident.Resolve(checkResult.CheckedAtUtc);
+                var resolveEvent = openIncident.AutoResolve(checkResult.CheckedAtUtc, checkResult.ResponseTimeMs);
+                await incidentRepo.AddTimelineEventAsync(resolveEvent, ct);
                 changedIncident = openIncident;
                 _logger.LogInformation(
                     "Incident {IncidentId} resolved for monitor {MonitorName}.",

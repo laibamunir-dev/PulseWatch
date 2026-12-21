@@ -31,9 +31,14 @@ docker compose up --build
    dotnet run --project src/PulseWatch.Api
    ```
 
+## Phase 2 Features Implemented
+- **Full Incident Management Lifecycle:** Filterable incident history (`/api/v1/incidents`), detailed incident view with `PreviousSuccessfulCheckAtUtc` & 30-day recurrence count, developer assignment (`/assign`), status workflow (`Open → Investigating → Resolved`), and chronological audit timeline (`/notes`).
+- **Planned Maintenance Windows:** Workspace-, Client-, or Monitor-scoped maintenance windows (`/api/v1/maintenance-windows`) that automatically suppress false-alarm incidents during planned downtime while still logging raw checks.
+- **Dedicated SSL Certificate Monitoring:** SSRF-safe TLS `SslStream` inspector + background `SslMonitorWorkerService` capturing issuer, subject, validity window, chain errors, and agency-wide SSL health status (`/api/v1/monitors/ssl-status` & `/api/v1/monitors/{id}/inspect-ssl`).
+
 ## Roadmap
 - **Phase 1 (Done):** Auth, Workspaces, Clients, Monitors, SSRF-safe Background Worker, Failure Verification, Diagnostics, Agency Overview, SignalR.
-- **Phase 2:** Incident assignment/timeline, Maintenance windows, SSL/Domain expiry scheduled alerts.
+- **Phase 2 (Done):** Incident assignment, status workflow & timeline, enriched diagnostics, Maintenance windows, dedicated SSL certificate monitoring.
 - **Phase 3:** Alert Dispatchers (Email, Discord, Slack, Webhooks with Polly retry), Public/Private Status Pages, Daily Uptime Rollups.
 - **Phase 4:** Client Maintenance Logs, Read-Only Client Portal, Downloadable PDF Reports (QuestPDF).
 - **Phase 5:** GitHub Deployment Webhooks + Deployment-to-Incident Correlation, API Keys & Public API.
