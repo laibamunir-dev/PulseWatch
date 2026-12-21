@@ -66,3 +66,41 @@ public interface IMaintenanceWindowRepository
     Task<bool> HasActiveWindowAsync(Guid workspaceId, Guid clientId, Guid monitorId, DateTime utcNow, CancellationToken ct);
     Task AddAsync(MaintenanceWindow window, CancellationToken ct);
 }
+
+public interface IAlertChannelRepository
+{
+    Task<List<AlertChannel>> GetByWorkspaceAsync(Guid workspaceId, CancellationToken ct);
+    Task<AlertChannel?> GetByIdAsync(Guid workspaceId, Guid channelId, CancellationToken ct);
+    Task<List<AlertChannel>> GetMatchingChannelsAsync(Guid workspaceId, Guid clientId, AlertEventType eventType, CancellationToken ct);
+    Task AddAsync(AlertChannel channel, CancellationToken ct);
+    void Remove(AlertChannel channel);
+    Task AddDeliveryLogAsync(AlertDeliveryLog log, CancellationToken ct);
+    Task<List<AlertDeliveryLog>> GetRecentDeliveryLogsAsync(Guid workspaceId, int take, CancellationToken ct);
+    Task<bool> HasRecentSslAlertAsync(Guid monitorId, DateTime sinceUtc, CancellationToken ct);
+}
+
+public interface IStatusPageRepository
+{
+    Task<List<StatusPage>> GetByWorkspaceAsync(Guid workspaceId, CancellationToken ct);
+    Task<StatusPage?> GetByIdAsync(Guid workspaceId, Guid statusPageId, CancellationToken ct);
+    Task<StatusPage?> GetBySlugWithMonitorsAsync(string slug, CancellationToken ct);
+    Task<bool> SlugExistsAsync(string slug, Guid? excludeStatusPageId, CancellationToken ct);
+    Task AddAsync(StatusPage statusPage, CancellationToken ct);
+    void Remove(StatusPage statusPage);
+    Task ReplaceMonitorsAsync(Guid statusPageId, List<(Guid MonitorId, int DisplayOrder)> monitors, CancellationToken ct);
+}
+
+public sealed record DailyUptimePoint(
+    DateOnly DateUtc,
+    int TotalChecks,
+    int SuccessfulChecks,
+    double UptimePercentage,
+    double AverageResponseTimeMs,
+    int IncidentCount,
+    int TotalDowntimeSeconds);
+
+public interface IAnalyticsRepository
+{
+    Task<List<DailyUptimePoint>> GetMonitorDailyUptimeAsync(Guid monitorId, DateOnly startDateUtc, DateOnly endDateUtc, CancellationToken ct);
+    Task UpsertDailyRollupsForDateAsync(DateOnly dateUtc, CancellationToken ct);
+}

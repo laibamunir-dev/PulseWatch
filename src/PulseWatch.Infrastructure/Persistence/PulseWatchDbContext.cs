@@ -17,6 +17,11 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
     public DbSet<Incident> Incidents => Set<Incident>();
     public DbSet<IncidentTimelineEvent> IncidentTimelineEvents => Set<IncidentTimelineEvent>();
     public DbSet<MaintenanceWindow> MaintenanceWindows => Set<MaintenanceWindow>();
+    public DbSet<AlertChannel> AlertChannels => Set<AlertChannel>();
+    public DbSet<AlertDeliveryLog> AlertDeliveryLogs => Set<AlertDeliveryLog>();
+    public DbSet<StatusPage> StatusPages => Set<StatusPage>();
+    public DbSet<StatusPageMonitor> StatusPageMonitors => Set<StatusPageMonitor>();
+    public DbSet<DailyUptimeSummary> DailyUptimeSummaries => Set<DailyUptimeSummary>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -176,6 +181,95 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
             entity.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
             entity.HasIndex(x => x.TokenHash).IsUnique();
             entity.HasIndex(x => x.UserId);
+        });
+
+        builder.Entity<AlertChannel>(entity =>
+        {
+            entity.ToTable("alert_channels");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ChannelType).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Target).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.SigningSecret).HasMaxLength(256);
+            entity.HasIndex(x => new { x.WorkspaceId, x.IsEnabled });
+
+            entity.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Client)
+                .WithMany()
+                .HasForeignKey(x => x.ClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<AlertDeliveryLog>(entity =>
+        {
+            entity.ToTable("alert_delivery_logs");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.EventType).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.ErrorMessage).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.WorkspaceId, x.SentAtUtc }).IsDescending(false, true);
+            entity.HasIndex(x => new { x.MonitorId, x.EventType, x.SentAtUtc });
+
+            entity.HasOne(x => x.AlertChannel)
+                .WithMany()
+                .HasForeignKey(x => x.AlertChannelId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<StatusPage>(entity =>
+        {
+            entity.ToTable("status_pages");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Title).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Slug).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(500);
+            entity.Property(x => x.LogoUrl).HasMaxLength(500);
+            entity.Property(x => x.BrandColorHex).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.CustomDomain).HasMaxLength(255);
+            entity.Property(x => x.AccessToken).HasMaxLength(128);
+            entity.HasIndex(x => x.Slug).IsUnique();
+            entity.HasIndex(x => x.WorkspaceId);
+
+            entity.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Client)
+                .WithMany()
+                .HasForeignKey(x => x.ClientId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<StatusPageMonitor>(entity =>
+        {
+            entity.ToTable("status_page_monitors");
+            entity.HasKey(x => new { x.StatusPageId, x.MonitorId });
+
+            entity.HasOne(x => x.StatusPage)
+                .WithMany(p => p.Monitors)
+                .HasForeignKey(x => x.StatusPageId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Monitor)
+                .WithMany()
+                .HasForeignKey(x => x.MonitorId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<DailyUptimeSummary>(entity =>
+        {
+            entity.ToTable("daily_uptime_summaries");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.MonitorId, x.DateUtc }).IsUnique();
+
+            entity.HasOne(x => x.Monitor)
+                .WithMany()
+                .HasForeignKey(x => x.MonitorId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

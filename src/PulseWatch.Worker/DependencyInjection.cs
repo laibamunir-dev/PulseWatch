@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddHostedService<MonitorSchedulerService>();
         services.AddHostedService<MonitorExecutionWorkerService>();
         services.AddHostedService<SslMonitorWorkerService>();
+        services.AddHostedService<DailyUptimeRollupWorkerService>();
         return services;
     }
 }

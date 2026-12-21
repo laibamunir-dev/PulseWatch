@@ -36,10 +36,15 @@ docker compose up --build
 - **Planned Maintenance Windows:** Workspace-, Client-, or Monitor-scoped maintenance windows (`/api/v1/maintenance-windows`) that automatically suppress false-alarm incidents during planned downtime while still logging raw checks.
 - **Dedicated SSL Certificate Monitoring:** SSRF-safe TLS `SslStream` inspector + background `SslMonitorWorkerService` capturing issuer, subject, validity window, chain errors, and agency-wide SSL health status (`/api/v1/monitors/ssl-status` & `/api/v1/monitors/{id}/inspect-ssl`).
 
+## Phase 3 Features Implemented
+- **Alerts & Notifications with Polly Resilience:** Configure Email, Discord, Slack, and HMAC-SHA256-signed Custom Webhooks (`/api/v1/alert-channels`), test channels on demand (`/test`), audit every delivery attempt (`/deliveries`), and automatically retry transient failures with Polly exponential backoff.
+- **Public & Private Branded Status Pages:** Create agency-wide or client-specific branded status pages (`/api/v1/status-pages`) with custom slugs, colors, logos, optional private access tokens, and an anonymous live viewer (`/api/v1/public/status/{slug}`).
+- **30/60/90-Day Uptime Analytics & Daily Rollups:** Hourly `DailyUptimeRollupWorkerService` pre-aggregates `DailyUptimeSummary` records, powering fast monitor and client reliability reports (`/api/v1/analytics/monitors/{id}` & `/api/v1/analytics/clients/{id}`).
+
 ## Roadmap
 - **Phase 1 (Done):** Auth, Workspaces, Clients, Monitors, SSRF-safe Background Worker, Failure Verification, Diagnostics, Agency Overview, SignalR.
 - **Phase 2 (Done):** Incident assignment, status workflow & timeline, enriched diagnostics, Maintenance windows, dedicated SSL certificate monitoring.
-- **Phase 3:** Alert Dispatchers (Email, Discord, Slack, Webhooks with Polly retry), Public/Private Status Pages, Daily Uptime Rollups.
+- **Phase 3 (Done):** Email/Discord/Slack/Webhook alerts with Polly retries, Public/Private Status Pages, Daily Uptime Rollups & 30/60/90-day Analytics.
 - **Phase 4:** Client Maintenance Logs, Read-Only Client Portal, Downloadable PDF Reports (QuestPDF).
 - **Phase 5:** GitHub Deployment Webhooks + Deployment-to-Incident Correlation, API Keys & Public API.
 - **Phase 6:** Plans/Usage Limits & Production Deployment.

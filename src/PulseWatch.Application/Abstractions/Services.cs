@@ -117,3 +117,28 @@ public interface IMonitorRealtimeNotifier
     Task NotifyMonitorCheckedAsync(MonitorStatusBroadcast payload, CancellationToken ct);
     Task NotifyIncidentChangedAsync(IncidentBroadcast payload, CancellationToken ct);
 }
+
+public sealed record AlertDispatchPayload(
+    Guid WorkspaceId,
+    Guid ClientId,
+    Guid? MonitorId,
+    Guid? IncidentId,
+    AlertEventType EventType,
+    string Title,
+    string MonitorName,
+    string MonitorUrl,
+    string Summary,
+    string SuggestedAction,
+    DateTime OccurredAtUtc);
+
+public sealed record AlertDeliveryResult(
+    bool IsSuccess,
+    int AttemptCount,
+    int? HttpStatusCode,
+    string? ErrorMessage);
+
+public interface IAlertNotificationDispatcher
+{
+    Task<AlertDeliveryResult> SendToChannelAsync(AlertChannel channel, AlertDispatchPayload payload, CancellationToken ct);
+    Task DispatchMatchingAlertsAsync(AlertDispatchPayload payload, CancellationToken ct);
+}

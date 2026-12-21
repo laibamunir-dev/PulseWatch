@@ -71,3 +71,26 @@ public enum WorkspacePlan
     Freelancer = 2,
     Agency = 3
 }
+
+public enum AlertChannelType
+{
+    Email = 1,
+    Discord = 2,
+    Slack = 3,
+    Webhook = 4
+}
+
+public enum AlertEventType
+{
+    MonitorDown = 1,
+    MonitorRecovered = 2,
+    SslExpiring = 3,
+    TestAlert = 4
+}
+
+public enum StatusPageOverallState
+{
+    Operational = 1,
+    Degraded = 2,
+    MajorOutage = 3
+}

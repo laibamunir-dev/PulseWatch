@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Common.Diagnostics;
 using PulseWatch.Domain.Entities;
+using PulseWatch.Domain.Enums;
 
 namespace PulseWatch.Worker;
 
@@ -14,6 +15,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
     private readonly MonitorJobChannel _jobChannel;
     private readonly IMonitorHttpChecker _httpChecker;
     private readonly IMonitorRealtimeNotifier _realtimeNotifier;
+    private readonly IAlertNotificationDispatcher _alertDispatcher;
     private readonly MonitoringOptions _options;
     private readonly ILogger<MonitorExecutionWorkerService> _logger;
 
@@ -22,6 +24,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
         MonitorJobChannel jobChannel,
         IMonitorHttpChecker httpChecker,
         IMonitorRealtimeNotifier realtimeNotifier,
+        IAlertNotificationDispatcher alertDispatcher,
         IOptions<MonitoringOptions> options,
         ILogger<MonitorExecutionWorkerService> logger)
     {
@@ -29,6 +32,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
         _jobChannel = jobChannel;
         _httpChecker = httpChecker;
         _realtimeNotifier = realtimeNotifier;
+        _alertDispatcher = alertDispatcher;
         _options = options.Value;
         _logger = logger;
     }
@@ -103,6 +107,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
             checkResult.SslExpiresAtUtc);
 
         Incident? changedIncident = null;
+        AlertEventType? alertEvent = null;
 
         if (transition.ShouldOpenIncident)
         {
@@ -140,6 +145,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
                     previousSuccess);
 
                 await incidentRepo.AddAsync(changedIncident, ct);
+                alertEvent = AlertEventType.MonitorDown;
                 _logger.LogWarning(
                     "Incident opened for monitor {MonitorName} ({MonitorId}): {Summary}",
                     monitor.Name, monitor.Id, recommendation.Summary);
@@ -153,6 +159,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
                 var resolveEvent = openIncident.AutoResolve(checkResult.CheckedAtUtc, checkResult.ResponseTimeMs);
                 await incidentRepo.AddTimelineEventAsync(resolveEvent, ct);
                 changedIncident = openIncident;
+                alertEvent = AlertEventType.MonitorRecovered;
                 _logger.LogInformation(
                     "Incident {IncidentId} resolved for monitor {MonitorName}.",
                     openIncident.Id, monitor.Name);
@@ -185,6 +192,34 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
                 changedIncident.DiagnosticSummary,
                 changedIncident.SuggestedAction,
                 checkResult.CheckedAtUtc), ct);
+
+            if (alertEvent.HasValue)
+            {
+                var title = alertEvent.Value == AlertEventType.MonitorDown
+                    ? $"Monitor Down: {monitor.Name}"
+                    : $"Monitor Recovered: {monitor.Name}";
+
+                var summary = alertEvent.Value == AlertEventType.MonitorDown
+                    ? changedIncident.DiagnosticSummary
+                    : $"Service recovered after {changedIncident.GetDurationSeconds(checkResult.CheckedAtUtc)}s (latest response: {checkResult.ResponseTimeMs} ms).";
+
+                var suggestedAction = alertEvent.Value == AlertEventType.MonitorDown
+                    ? changedIncident.SuggestedAction
+                    : "Review the incident timeline and record a root-cause note if needed.";
+
+                await _alertDispatcher.DispatchMatchingAlertsAsync(new AlertDispatchPayload(
+                    monitor.WorkspaceId,
+                    monitor.ClientId,
+                    monitor.Id,
+                    changedIncident.Id,
+                    alertEvent.Value,
+                    title,
+                    monitor.Name,
+                    monitor.Url,
+                    summary,
+                    suggestedAction,
+                    checkResult.CheckedAtUtc), ct);
+            }
         }
     }
 }

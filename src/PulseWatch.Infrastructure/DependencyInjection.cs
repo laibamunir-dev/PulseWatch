@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PulseWatch.Application.Abstractions;
+using PulseWatch.Infrastructure.Alerting;
 using PulseWatch.Infrastructure.Identity;
 using PulseWatch.Infrastructure.Monitoring;
 using PulseWatch.Infrastructure.Persistence;
@@ -35,6 +36,7 @@ public static class DependencyInjection
         .AddEntityFrameworkStores<PulseWatchDbContext>();
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
 
         var redisConnection = configuration.GetConnectionString("Redis");
         if (!string.IsNullOrWhiteSpace(redisConnection))
@@ -57,10 +59,14 @@ public static class DependencyInjection
         services.AddScoped<IMonitorRepository, MonitorRepository>();
         services.AddScoped<IIncidentRepository, IncidentRepository>();
         services.AddScoped<IMaintenanceWindowRepository, MaintenanceWindowRepository>();
+        services.AddScoped<IAlertChannelRepository, AlertChannelRepository>();
+        services.AddScoped<IStatusPageRepository, StatusPageRepository>();
+        services.AddScoped<IAnalyticsRepository, AnalyticsRepository>();
 
         services.AddSingleton<ISsrfUrlValidator, SsrfUrlValidator>();
         services.AddSingleton<IMonitorHttpChecker, SsrfSafeHttpMonitorClient>();
         services.AddSingleton<ISslCertificateInspector, SsrfSafeSslCertificateInspector>();
+        services.AddSingleton<IAlertNotificationDispatcher, AlertNotificationDispatcher>();
 
         return services;
     }
