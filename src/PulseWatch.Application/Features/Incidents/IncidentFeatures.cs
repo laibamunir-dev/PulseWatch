@@ -37,6 +37,8 @@ public sealed record IncidentDetailDto(
     DateTime? PreviousSuccessfulCheckAtUtc,
     int RecentIncidentsCount30d,
     string? ResolutionNote,
+    Guid? CorrelatedDeploymentId,
+    string? DeploymentCorrelationSummary,
     List<IncidentTimelineEventDto> Timeline);
 
 public sealed record GetIncidentsQuery(
@@ -131,6 +133,8 @@ public sealed class GetIncidentByIdQueryHandler : IRequestHandler<GetIncidentByI
             incident.PreviousSuccessfulCheckAtUtc,
             recentCount,
             incident.ResolutionNote,
+            incident.CorrelatedDeploymentId,
+            incident.DeploymentCorrelationSummary,
             timeline));
     }
 }

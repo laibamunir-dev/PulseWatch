@@ -23,6 +23,9 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
     public DbSet<StatusPageMonitor> StatusPageMonitors => Set<StatusPageMonitor>();
     public DbSet<DailyUptimeSummary> DailyUptimeSummaries => Set<DailyUptimeSummary>();
     public DbSet<MaintenanceLog> MaintenanceLogs => Set<MaintenanceLog>();
+    public DbSet<DeploymentEvent> DeploymentEvents => Set<DeploymentEvent>();
+    public DbSet<GitHubWebhookConfig> GitHubWebhookConfigs => Set<GitHubWebhookConfig>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -126,6 +129,7 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
             entity.Property(x => x.SuggestedAction).HasMaxLength(512).IsRequired();
             entity.Property(x => x.AssignedToName).HasMaxLength(120);
             entity.Property(x => x.ResolutionNote).HasMaxLength(1000);
+            entity.Property(x => x.DeploymentCorrelationSummary).HasMaxLength(600);
 
             entity.HasIndex(x => new { x.WorkspaceId, x.Status });
             entity.HasIndex(x => new { x.MonitorId, x.Status });
@@ -134,6 +138,11 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
                 .WithMany(m => m.Incidents)
                 .HasForeignKey(x => x.MonitorId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.CorrelatedDeployment)
+                .WithMany()
+                .HasForeignKey(x => x.CorrelatedDeploymentId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<IncidentTimelineEvent>(entity =>
@@ -308,6 +317,61 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
                 .WithMany()
                 .HasForeignKey(x => x.IncidentId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<DeploymentEvent>(entity =>
+        {
+            entity.ToTable("deployment_events");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.RepositoryFullName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Environment).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.CommitSha).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.CommitMessage).HasMaxLength(500);
+            entity.Property(x => x.AuthorName).HasMaxLength(120);
+            entity.Property(x => x.Branch).HasMaxLength(100);
+            entity.Property(x => x.DeploymentUrl).HasMaxLength(500);
+            entity.Property(x => x.Source).HasConversion<string>().HasMaxLength(32);
+
+            entity.HasIndex(x => new { x.MonitorId, x.DeployedAtUtc }).IsDescending(false, true);
+            entity.HasIndex(x => new { x.WorkspaceId, x.DeployedAtUtc }).IsDescending(false, true);
+
+            entity.HasOne(x => x.Monitor)
+                .WithMany()
+                .HasForeignKey(x => x.MonitorId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<GitHubWebhookConfig>(entity =>
+        {
+            entity.ToTable("github_webhook_configs");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.RepositoryFullName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.BranchFilter).HasMaxLength(100);
+            entity.Property(x => x.EnvironmentFilter).HasMaxLength(64);
+            entity.Property(x => x.WebhookSecret).HasMaxLength(128).IsRequired();
+            entity.HasIndex(x => x.MonitorId).IsUnique();
+
+            entity.HasOne(x => x.Monitor)
+                .WithMany()
+                .HasForeignKey(x => x.MonitorId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ApiKey>(entity =>
+        {
+            entity.ToTable("api_keys");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.KeyPrefix).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.KeyHash).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.Scopes).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => x.KeyHash).IsUnique();
+            entity.HasIndex(x => x.WorkspaceId);
+
+            entity.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -1,10 +1,12 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using PulseWatch.Api.Auth;
 using PulseWatch.Api.Hubs;
 using PulseWatch.Api.Middleware;
 using PulseWatch.Api.Services;
@@ -54,11 +56,22 @@ if (string.IsNullOrWhiteSpace(jwtOptions.SecretKey) || jwtOptions.SecretKey.Leng
     throw new InvalidOperationException("Jwt:SecretKey must be configured and at least 32 characters long.");
 }
 
+const string smartAuthScheme = "SmartAuth";
+
 builder.Services.AddAuthentication(options =>
 {
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultAuthenticateScheme = smartAuthScheme;
+    options.DefaultChallengeScheme = smartAuthScheme;
 })
+.AddPolicyScheme(smartAuthScheme, "JWT or API Key", options =>
+{
+    options.ForwardDefaultSelector = context =>
+        context.Request.Headers.ContainsKey(ApiKeyAuthenticationHandler.HeaderName)
+            ? ApiKeyAuthenticationHandler.SchemeName
+            : JwtBearerDefaults.AuthenticationScheme;
+})
+.AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(
+    ApiKeyAuthenticationHandler.SchemeName, _ => { })
 .AddJwtBearer(options =>
 {
     options.TokenValidationParameters = new TokenValidationParameters
@@ -152,10 +165,25 @@ builder.Services.AddSwaggerGen(options =>
         }
     };
 
+    var apiKeyScheme = new OpenApiSecurityScheme
+    {
+        Name = ApiKeyAuthenticationHandler.HeaderName,
+        Description = "Programmatic API Key (e.g. pw_live_...)",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.ApiKey,
+        Reference = new OpenApiReference
+        {
+            Id = ApiKeyAuthenticationHandler.SchemeName,
+            Type = ReferenceType.SecurityScheme
+        }
+    };
+
     options.AddSecurityDefinition(securityScheme.Reference.Id, securityScheme);
+    options.AddSecurityDefinition(apiKeyScheme.Reference.Id, apiKeyScheme);
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
-        { securityScheme, Array.Empty<string>() }
+        { securityScheme, Array.Empty<string>() },
+        { apiKeyScheme, Array.Empty<string>() }
     });
 });
 

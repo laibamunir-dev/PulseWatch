@@ -16,10 +16,13 @@ public sealed class Incident : BaseEntity
     public Guid? AssignedToUserId { get; private set; }
     public string? AssignedToName { get; private set; }
     public string? ResolutionNote { get; private set; }
+    public Guid? CorrelatedDeploymentId { get; private set; }
+    public string? DeploymentCorrelationSummary { get; private set; }
     public DateTime StartedAtUtc { get; private set; }
     public DateTime? ResolvedAtUtc { get; private set; }
 
     public MonitorTarget Monitor { get; private set; } = default!;
+    public DeploymentEvent? CorrelatedDeployment { get; private set; }
     public ICollection<IncidentTimelineEvent> TimelineEvents { get; private set; } = new List<IncidentTimelineEvent>();
 
     private Incident() { }
@@ -172,6 +175,27 @@ public sealed class Incident : BaseEntity
             actorUserId: null,
             actorName: "PulseWatch Worker",
             occurredAtUtc: resolvedAtUtc);
+
+        TimelineEvents.Add(timelineEvent);
+        MarkUpdated();
+        return timelineEvent;
+    }
+
+    public IncidentTimelineEvent AttachCorrelatedDeployment(
+        Guid deploymentId,
+        string correlationSummary,
+        DateTime occurredAtUtc)
+    {
+        CorrelatedDeploymentId = deploymentId;
+        DeploymentCorrelationSummary = correlationSummary.Trim();
+
+        var timelineEvent = new IncidentTimelineEvent(
+            Id,
+            IncidentEventType.DeploymentCorrelated,
+            DeploymentCorrelationSummary,
+            actorUserId: null,
+            actorName: "PulseWatch Intelligence",
+            occurredAtUtc: occurredAtUtc);
 
         TimelineEvents.Add(timelineEvent);
         MarkUpdated();

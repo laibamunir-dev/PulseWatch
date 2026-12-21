@@ -46,10 +46,15 @@ docker compose up --build
 - **Read-Only Client Portal:** Enable/disable tokenized client portals (`/api/v1/clients/{id}/portal/enable`) giving clients zero-password read-only access (`/api/v1/portal/{portalSlug}?token=...`) to their live website health, uptime stats, recent incidents, and maintenance history.
 - **Downloadable Branded PDF Reports (`QuestPDF`):** Generate executive A4 PDF reliability & maintenance reports for any client (`/api/v1/analytics/clients/{id}/report.pdf` and `/api/v1/portal/{portalSlug}/report.pdf`).
 
+## Phase 5 Features Implemented
+- **GitHub Deployment Webhooks & Deployment-to-Incident Correlation *(Differentiator #1)*:** Configure per-monitor GitHub webhooks (`/api/v1/monitors/{id}/github-webhook`) with HMAC-SHA256 `X-Hub-Signature-256` verification (`/api/v1/webhooks/github/{monitorId}`) or log CI/CD deploys via API (`/api/v1/deployments`). When an outage occurs within 45 minutes of a deployment, PulseWatch automatically correlates it on the incident timeline and enriches outgoing alerts.
+- **SLA Error Budgets & Proactive Maintenance Recommendations:** Track per-monitor SLA targets (`/api/v1/intelligence/sla`) with allowed/consumed/remaining error budgets, and get automated maintenance recommendations (`/api/v1/intelligence/recommendations`) based on recurring outages, deployment regressions, SSL risks, SLA breaches, and slow latency.
+- **Programmatic API Keys & Dual Authentication:** Create/revoke SHA-256 hashed API keys (`/api/v1/api-keys`) with `SmartAuth` PolicyScheme allowing every endpoint to authenticate seamlessly via either JWT Bearer tokens or `X-Api-Key` headers.
+
 ## Roadmap
 - **Phase 1 (Done):** Auth, Workspaces, Clients, Monitors, SSRF-safe Background Worker, Failure Verification, Diagnostics, Agency Overview, SignalR.
 - **Phase 2 (Done):** Incident assignment, status workflow & timeline, enriched diagnostics, Maintenance windows, dedicated SSL certificate monitoring.
 - **Phase 3 (Done):** Email/Discord/Slack/Webhook alerts with Polly retries, Public/Private Status Pages, Daily Uptime Rollups & 30/60/90-day Analytics.
 - **Phase 4 (Done):** Client Maintenance Logs, Read-Only Client Portal, Downloadable PDF Reports (`QuestPDF`).
-- **Phase 5:** GitHub Deployment Webhooks + Deployment-to-Incident Correlation, API Keys & Public API.
+- **Phase 5 (Done):** GitHub Deployment Webhooks, Deployment-to-Incident Correlation, SLA Compliance & Recommendations, Programmatic API Keys.
 - **Phase 6:** Plans/Usage Limits & Production Deployment.

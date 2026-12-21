@@ -79,6 +79,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
         var monitorRepo = scope.ServiceProvider.GetRequiredService<IMonitorRepository>();
         var incidentRepo = scope.ServiceProvider.GetRequiredService<IIncidentRepository>();
         var maintenanceRepo = scope.ServiceProvider.GetRequiredService<IMaintenanceWindowRepository>();
+        var deploymentRepo = scope.ServiceProvider.GetRequiredService<IDeploymentRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var monitor = await monitorRepo.GetByIdForWorkerAsync(monitorId, ct);
@@ -144,6 +145,21 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
                     checkResult.ResponseTimeMs,
                     previousSuccess);
 
+                var recentDeployment = await deploymentRepo.GetMostRecentDeploymentBeforeAsync(
+                    monitor.Id,
+                    checkResult.CheckedAtUtc,
+                    checkResult.CheckedAtUtc.AddMinutes(-DeploymentCorrelator.DefaultCorrelationWindowMinutes),
+                    ct);
+
+                var correlation = DeploymentCorrelator.Evaluate(recentDeployment, checkResult.CheckedAtUtc);
+                if (correlation is not null)
+                {
+                    changedIncident.AttachCorrelatedDeployment(
+                        correlation.DeploymentId,
+                        correlation.Summary,
+                        checkResult.CheckedAtUtc);
+                }
+
                 await incidentRepo.AddAsync(changedIncident, ct);
                 alertEvent = AlertEventType.MonitorDown;
                 _logger.LogWarning(
@@ -200,7 +216,9 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
                     : $"Monitor Recovered: {monitor.Name}";
 
                 var summary = alertEvent.Value == AlertEventType.MonitorDown
-                    ? changedIncident.DiagnosticSummary
+                    ? string.IsNullOrWhiteSpace(changedIncident.DeploymentCorrelationSummary)
+                        ? changedIncident.DiagnosticSummary
+                        : $"{changedIncident.DiagnosticSummary}\n{changedIncident.DeploymentCorrelationSummary}"
                     : $"Service recovered after {changedIncident.GetDurationSeconds(checkResult.CheckedAtUtc)}s (latest response: {checkResult.ResponseTimeMs} ms).";
 
                 var suggestedAction = alertEvent.Value == AlertEventType.MonitorDown

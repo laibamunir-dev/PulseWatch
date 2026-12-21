@@ -123,3 +123,25 @@ public interface IMaintenanceLogRepository
     Task AddAsync(MaintenanceLog log, CancellationToken ct);
     void Remove(MaintenanceLog log);
 }
+
+public interface IDeploymentRepository
+{
+    Task<GitHubWebhookConfig?> GetWebhookConfigAsync(Guid monitorId, CancellationToken ct);
+    Task<GitHubWebhookConfig?> GetWebhookConfigForWorkspaceAsync(Guid workspaceId, Guid monitorId, CancellationToken ct);
+    Task AddWebhookConfigAsync(GitHubWebhookConfig config, CancellationToken ct);
+    Task AddDeploymentAsync(DeploymentEvent deployment, CancellationToken ct);
+    Task<List<DeploymentEvent>> GetDeploymentsByWorkspaceAsync(Guid workspaceId, Guid? monitorId, int take, CancellationToken ct);
+    Task<DeploymentEvent?> GetMostRecentDeploymentBeforeAsync(
+        Guid monitorId,
+        DateTime incidentStartedAtUtc,
+        DateTime earliestAllowedUtc,
+        CancellationToken ct);
+}
+
+public interface IApiKeyRepository
+{
+    Task<List<ApiKey>> GetByWorkspaceAsync(Guid workspaceId, CancellationToken ct);
+    Task<ApiKey?> GetByIdAsync(Guid workspaceId, Guid apiKeyId, CancellationToken ct);
+    Task<ApiKey?> GetByHashAsync(string keyHash, CancellationToken ct);
+    Task AddAsync(ApiKey apiKey, CancellationToken ct);
+}

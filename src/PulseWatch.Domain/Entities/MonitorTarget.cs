@@ -21,6 +21,7 @@ public sealed class MonitorTarget : BaseEntity
     public int IntervalSeconds { get; private set; } = 60;
     public int TimeoutSeconds { get; private set; } = 10;
     public int FailureThreshold { get; private set; } = 2;
+    public double SlaTargetPercent { get; private set; } = 99.9;
 
     public int ConsecutiveFailures { get; private set; }
     public MonitorStatus CurrentStatus { get; private set; } = MonitorStatus.Pending;
@@ -143,6 +144,12 @@ public sealed class MonitorTarget : BaseEntity
         SslExpiresAtUtc = expiresAtUtc;
         SslError = error;
         LastSslCheckedAtUtc = checkedAtUtc;
+        MarkUpdated();
+    }
+
+    public void SetSlaTarget(double slaTargetPercent)
+    {
+        SlaTargetPercent = Math.Round(Math.Clamp(slaTargetPercent, 90.0, 100.0), 3);
         MarkUpdated();
     }
 

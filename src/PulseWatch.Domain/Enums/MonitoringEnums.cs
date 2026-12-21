@@ -44,7 +44,8 @@ public enum IncidentEventType
     Assigned = 3,
     NoteAdded = 4,
     AutoResolved = 5,
-    ManuallyResolved = 6
+    ManuallyResolved = 6,
+    DeploymentCorrelated = 7
 }
 
 public enum SslHealthStatus
@@ -111,4 +112,17 @@ public enum MaintenanceLogStatus
     Planned = 1,
     InProgress = 2,
     Completed = 3
+}
+
+public enum DeploymentSource
+{
+    GitHubWebhook = 1,
+    ManualApi = 2
+}
+
+public enum RecommendationSeverity
+{
+    Info = 1,
+    Warning = 2,
+    Critical = 3
 }
