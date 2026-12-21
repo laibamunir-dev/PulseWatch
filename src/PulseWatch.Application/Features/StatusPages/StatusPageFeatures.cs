@@ -4,6 +4,7 @@ using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Common;
 using PulseWatch.Domain.Entities;
 using PulseWatch.Domain.Enums;
+using PulseWatch.Domain.Policies;
 
 namespace PulseWatch.Application.Features.StatusPages;
 
@@ -126,17 +127,20 @@ public sealed class CreateStatusPageCommandValidator : AbstractValidator<CreateS
 public sealed class CreateStatusPageCommandHandler : IRequestHandler<CreateStatusPageCommand, Result<StatusPageSummaryDto>>
 {
     private readonly ICurrentUserService _currentUser;
+    private readonly IWorkspaceRepository _workspaces;
     private readonly IClientRepository _clients;
     private readonly IStatusPageRepository _pages;
     private readonly IUnitOfWork _unitOfWork;
 
     public CreateStatusPageCommandHandler(
         ICurrentUserService currentUser,
+        IWorkspaceRepository workspaces,
         IClientRepository clients,
         IStatusPageRepository pages,
         IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
+        _workspaces = workspaces;
         _clients = clients;
         _pages = pages;
         _unitOfWork = unitOfWork;
@@ -144,6 +148,19 @@ public sealed class CreateStatusPageCommandHandler : IRequestHandler<CreateStatu
 
     public async Task<Result<StatusPageSummaryDto>> Handle(CreateStatusPageCommand request, CancellationToken ct)
     {
+        var workspace = await _workspaces.GetByIdAsync(_currentUser.WorkspaceId, ct);
+        if (workspace is not null)
+        {
+            var limits = PlanCatalog.GetLimits(workspace.Plan);
+            var usage = await _workspaces.GetUsageCountsAsync(workspace.Id, ct);
+            if (usage.StatusPages >= limits.MaxStatusPages)
+            {
+                return Result.Failure<StatusPageSummaryDto>(Error.Forbidden(
+                    "Quota.StatusPagesExceeded",
+                    $"Your {limits.DisplayName} plan allows up to {limits.MaxStatusPages} status page(s)."));
+            }
+        }
+
         if (request.ClientId.HasValue)
         {
             var client = await _clients.GetByIdAsync(_currentUser.WorkspaceId, request.ClientId.Value, ct);

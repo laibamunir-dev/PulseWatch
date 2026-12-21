@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Common.Diagnostics;
+using PulseWatch.Application.Common.Observability;
 using PulseWatch.Domain.Entities;
 using PulseWatch.Domain.Enums;
 
@@ -88,7 +89,17 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
             return;
         }
 
+        using var activity = PulseWatchTelemetry.ActivitySource.StartActivity("ExecuteMonitorCheck");
+        activity?.SetTag("monitor.id", monitor.Id.ToString());
+        activity?.SetTag("monitor.url", monitor.Url);
+
         var checkResult = await _httpChecker.ExecuteCheckAsync(monitor, ct);
+
+        PulseWatchTelemetry.ChecksExecuted.Add(1,
+            new KeyValuePair<string, object?>("success", checkResult.IsSuccess),
+            new KeyValuePair<string, object?>("failure_type", checkResult.FailureType.ToString()));
+        PulseWatchTelemetry.CheckDurationMs.Record(checkResult.ResponseTimeMs,
+            new KeyValuePair<string, object?>("monitor_type", monitor.MonitorType.ToString()));
 
         var checkEntity = new MonitorCheck(
             monitor.Id,
@@ -162,6 +173,8 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
 
                 await incidentRepo.AddAsync(changedIncident, ct);
                 alertEvent = AlertEventType.MonitorDown;
+                PulseWatchTelemetry.IncidentsOpened.Add(1,
+                    new KeyValuePair<string, object?>("failure_type", checkResult.FailureType.ToString()));
                 _logger.LogWarning(
                     "Incident opened for monitor {MonitorName} ({MonitorId}): {Summary}",
                     monitor.Name, monitor.Id, recommendation.Summary);
@@ -176,6 +189,7 @@ public sealed class MonitorExecutionWorkerService : BackgroundService
                 await incidentRepo.AddTimelineEventAsync(resolveEvent, ct);
                 changedIncident = openIncident;
                 alertEvent = AlertEventType.MonitorRecovered;
+                PulseWatchTelemetry.IncidentsResolved.Add(1);
                 _logger.LogInformation(
                     "Incident {IncidentId} resolved for monitor {MonitorName}.",
                     openIncident.Id, monitor.Name);

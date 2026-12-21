@@ -73,6 +73,14 @@ public enum WorkspacePlan
     Agency = 3
 }
 
+public enum SubscriptionStatus
+{
+    Active = 1,
+    Trialing = 2,
+    PastDue = 3,
+    Cancelled = 4
+}
+
 public enum AlertChannelType
 {
     Email = 1,

@@ -4,6 +4,7 @@ using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Common;
 using PulseWatch.Domain.Entities;
 using PulseWatch.Domain.Enums;
+using PulseWatch.Domain.Policies;
 
 namespace PulseWatch.Application.Features.Monitors;
 
@@ -89,6 +90,7 @@ public sealed class CreateMonitorCommandValidator : AbstractValidator<CreateMoni
 public sealed class CreateMonitorCommandHandler : IRequestHandler<CreateMonitorCommand, Result<MonitorSummaryDto>>
 {
     private readonly ICurrentUserService _currentUser;
+    private readonly IWorkspaceRepository _workspaces;
     private readonly IClientRepository _clients;
     private readonly IMonitorRepository _monitors;
     private readonly ISsrfUrlValidator _ssrfValidator;
@@ -96,12 +98,14 @@ public sealed class CreateMonitorCommandHandler : IRequestHandler<CreateMonitorC
 
     public CreateMonitorCommandHandler(
         ICurrentUserService currentUser,
+        IWorkspaceRepository workspaces,
         IClientRepository clients,
         IMonitorRepository monitors,
         ISsrfUrlValidator ssrfValidator,
         IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
+        _workspaces = workspaces;
         _clients = clients;
         _monitors = monitors;
         _ssrfValidator = ssrfValidator;
@@ -110,6 +114,26 @@ public sealed class CreateMonitorCommandHandler : IRequestHandler<CreateMonitorC
 
     public async Task<Result<MonitorSummaryDto>> Handle(CreateMonitorCommand request, CancellationToken ct)
     {
+        var workspace = await _workspaces.GetByIdAsync(_currentUser.WorkspaceId, ct);
+        if (workspace is not null)
+        {
+            var limits = PlanCatalog.GetLimits(workspace.Plan);
+            var usage = await _workspaces.GetUsageCountsAsync(workspace.Id, ct);
+            if (usage.Monitors >= limits.MaxMonitors)
+            {
+                return Result.Failure<MonitorSummaryDto>(Error.Forbidden(
+                    "Quota.MonitorsExceeded",
+                    $"Your {limits.DisplayName} plan allows up to {limits.MaxMonitors} monitors. Upgrade to add more."));
+            }
+
+            if (request.IntervalSeconds < limits.MinIntervalSeconds)
+            {
+                return Result.Failure<MonitorSummaryDto>(Error.Forbidden(
+                    "Quota.IntervalRestricted",
+                    $"Your {limits.DisplayName} plan requires a minimum check interval of {limits.MinIntervalSeconds}s."));
+            }
+        }
+
         var client = await _clients.GetByIdAsync(_currentUser.WorkspaceId, request.ClientId, ct);
         if (client is null || !client.IsActive)
         {

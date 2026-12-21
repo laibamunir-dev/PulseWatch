@@ -40,6 +40,8 @@ public sealed class PulseWatchDbContext : IdentityDbContext<ApplicationUser, Ide
             entity.Property(x => x.Slug).HasMaxLength(140).IsRequired();
             entity.HasIndex(x => x.Slug).IsUnique();
             entity.Property(x => x.Plan).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.SubscriptionStatus).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.BillingCustomerId).HasMaxLength(128);
         });
 
         builder.Entity<ApplicationUser>(entity =>

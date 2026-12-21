@@ -145,3 +145,16 @@ public interface IApiKeyRepository
     Task<ApiKey?> GetByHashAsync(string keyHash, CancellationToken ct);
     Task AddAsync(ApiKey apiKey, CancellationToken ct);
 }
+
+public sealed record WorkspaceUsageCounts(
+    int ActiveClients,
+    int Monitors,
+    int AlertChannels,
+    int StatusPages,
+    int ActiveApiKeys);
+
+public interface IWorkspaceRepository
+{
+    Task<Workspace?> GetByIdAsync(Guid workspaceId, CancellationToken ct);
+    Task<WorkspaceUsageCounts> GetUsageCountsAsync(Guid workspaceId, CancellationToken ct);
+}

@@ -4,6 +4,7 @@ using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Common;
 using PulseWatch.Domain.Entities;
 using PulseWatch.Domain.Enums;
+using PulseWatch.Domain.Policies;
 
 namespace PulseWatch.Application.Features.AlertChannels;
 
@@ -102,6 +103,7 @@ public sealed class CreateAlertChannelCommandValidator : AbstractValidator<Creat
 public sealed class CreateAlertChannelCommandHandler : IRequestHandler<CreateAlertChannelCommand, Result<AlertChannelDto>>
 {
     private readonly ICurrentUserService _currentUser;
+    private readonly IWorkspaceRepository _workspaces;
     private readonly IClientRepository _clients;
     private readonly IAlertChannelRepository _channels;
     private readonly ISsrfUrlValidator _ssrfValidator;
@@ -109,12 +111,14 @@ public sealed class CreateAlertChannelCommandHandler : IRequestHandler<CreateAle
 
     public CreateAlertChannelCommandHandler(
         ICurrentUserService currentUser,
+        IWorkspaceRepository workspaces,
         IClientRepository clients,
         IAlertChannelRepository channels,
         ISsrfUrlValidator ssrfValidator,
         IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
+        _workspaces = workspaces;
         _clients = clients;
         _channels = channels;
         _ssrfValidator = ssrfValidator;
@@ -123,6 +127,19 @@ public sealed class CreateAlertChannelCommandHandler : IRequestHandler<CreateAle
 
     public async Task<Result<AlertChannelDto>> Handle(CreateAlertChannelCommand request, CancellationToken ct)
     {
+        var workspace = await _workspaces.GetByIdAsync(_currentUser.WorkspaceId, ct);
+        if (workspace is not null)
+        {
+            var limits = PlanCatalog.GetLimits(workspace.Plan);
+            var usage = await _workspaces.GetUsageCountsAsync(workspace.Id, ct);
+            if (usage.AlertChannels >= limits.MaxAlertChannels)
+            {
+                return Result.Failure<AlertChannelDto>(Error.Forbidden(
+                    "Quota.AlertChannelsExceeded",
+                    $"Your {limits.DisplayName} plan allows up to {limits.MaxAlertChannels} alert channels."));
+            }
+        }
+
         if (request.ClientId.HasValue)
         {
             var client = await _clients.GetByIdAsync(_currentUser.WorkspaceId, request.ClientId.Value, ct);

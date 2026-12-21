@@ -1,0 +1,127 @@
+@baseUrl = http://localhost:8080
+@token = REPLACE_WITH_JWT_FROM_REGISTER
+@clientId = REPLACE_WITH_CLIENT_ID
+@monitorId = REPLACE_WITH_MONITOR_ID
+
+### Health Readiness Check
+GET {{baseUrl}}/health/ready
+
+### 1. Register Agency Owner
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "workspaceName": "PulseCraft Studio",
+  "fullName": "Laiba Munir",
+  "email": "laiba@pulsecraft.dev",
+  "password": "Password123"
+}
+
+### 2. View Public Subscription Plans
+GET {{baseUrl}}/api/v1/billing/plans
+
+### 3. View Workspace Plan Usage & Quotas
+GET {{baseUrl}}/api/v1/billing/usage
+Authorization: Bearer {{token}}
+
+### 4. Create Client
+POST {{baseUrl}}/api/v1/clients
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Acme Commerce",
+  "contactEmail": "cto@acme.example",
+  "companyUrl": "https://acme.example",
+  "notes": "Priority retainer client"
+}
+
+### 5. Create Website Monitor
+POST {{baseUrl}}/api/v1/monitors
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "clientId": "{{clientId}}",
+  "name": "Acme Storefront",
+  "url": "https://example.com",
+  "monitorType": "Website",
+  "httpMethod": "GET",
+  "expectedStatusCode": 200,
+  "intervalSeconds": 60,
+  "timeoutSeconds": 10,
+  "failureThreshold": 2
+}
+
+### 6. Agency Reliability Overview
+GET {{baseUrl}}/api/v1/dashboard/overview
+Authorization: Bearer {{token}}
+
+### 7. Inspect Monitor SSL Certificate Immediately
+POST {{baseUrl}}/api/v1/monitors/{{monitorId}}/inspect-ssl
+Authorization: Bearer {{token}}
+
+### 8. View Agency-Wide SSL Status
+GET {{baseUrl}}/api/v1/monitors/ssl-status
+Authorization: Bearer {{token}}
+
+### 9. Log Client Maintenance Activity
+POST {{baseUrl}}/api/v1/maintenance-logs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "clientId": "{{clientId}}",
+  "monitorId": "{{monitorId}}",
+  "title": "Apply monthly security & TLS updates",
+  "category": "SecurityPatch",
+  "description": "Updated packages and verified HTTPS cipher configuration.",
+  "status": "Completed",
+  "workPerformed": "Updated runtime dependencies and verified zero downtime.",
+  "timeSpentMinutes": 30,
+  "visibleToClient": true
+}
+
+### 10. Enable Read-Only Client Portal
+POST {{baseUrl}}/api/v1/clients/{{clientId}}/portal/enable
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### 11. Download Client PDF Reliability Report
+GET {{baseUrl}}/api/v1/analytics/clients/{{clientId}}/report.pdf?days=30
+Authorization: Bearer {{token}}
+
+### 12. Record CI/CD Deployment for Incident Correlation
+POST {{baseUrl}}/api/v1/deployments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "monitorId": "{{monitorId}}",
+  "repositoryFullName": "laibamunir-dev/acme-storefront",
+  "commitSha": "a1b2c3d4e5f67890",
+  "environment": "production",
+  "commitMessage": "Optimize checkout query",
+  "branch": "main"
+}
+
+### 13. View SLA Compliance & Maintenance Recommendations
+GET {{baseUrl}}/api/v1/intelligence/sla?days=30
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/v1/intelligence/recommendations?days=30
+Authorization: Bearer {{token}}
+
+### 14. Create Programmatic API Key
+POST {{baseUrl}}/api/v1/api-keys
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "GitHub Actions CI",
+  "scopes": "read,write,deployments",
+  "expiresInDays": 90
+}

@@ -4,6 +4,7 @@ using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Common;
 using PulseWatch.Domain.Entities;
 using PulseWatch.Domain.Enums;
+using PulseWatch.Domain.Policies;
 
 namespace PulseWatch.Application.Features.Clients;
 
@@ -62,21 +63,37 @@ public sealed class CreateClientCommandValidator : AbstractValidator<CreateClien
 public sealed class CreateClientCommandHandler : IRequestHandler<CreateClientCommand, Result<ClientSummaryDto>>
 {
     private readonly ICurrentUserService _currentUser;
+    private readonly IWorkspaceRepository _workspaces;
     private readonly IClientRepository _clients;
     private readonly IUnitOfWork _unitOfWork;
 
     public CreateClientCommandHandler(
         ICurrentUserService currentUser,
+        IWorkspaceRepository workspaces,
         IClientRepository clients,
         IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
+        _workspaces = workspaces;
         _clients = clients;
         _unitOfWork = unitOfWork;
     }
 
     public async Task<Result<ClientSummaryDto>> Handle(CreateClientCommand request, CancellationToken ct)
     {
+        var workspace = await _workspaces.GetByIdAsync(_currentUser.WorkspaceId, ct);
+        if (workspace is not null)
+        {
+            var limits = PlanCatalog.GetLimits(workspace.Plan);
+            var usage = await _workspaces.GetUsageCountsAsync(workspace.Id, ct);
+            if (usage.ActiveClients >= limits.MaxClients)
+            {
+                return Result.Failure<ClientSummaryDto>(Error.Forbidden(
+                    "Quota.ClientsExceeded",
+                    $"Your {limits.DisplayName} plan allows up to {limits.MaxClients} active clients. Upgrade to add more."));
+            }
+        }
+
         var client = new Client(
             _currentUser.WorkspaceId,
             request.Name,

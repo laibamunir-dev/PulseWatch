@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<IMaintenanceLogRepository, MaintenanceLogRepository>();
         services.AddScoped<IDeploymentRepository, DeploymentRepository>();
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
+        services.AddScoped<IWorkspaceRepository, WorkspaceRepository>();
 
         services.AddSingleton<ISsrfUrlValidator, SsrfUrlValidator>();
         services.AddSingleton<IMonitorHttpChecker, SsrfSafeHttpMonitorClient>();

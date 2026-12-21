@@ -3,6 +3,7 @@ using MediatR;
 using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Common;
 using PulseWatch.Domain.Entities;
+using PulseWatch.Domain.Policies;
 
 namespace PulseWatch.Application.Features.ApiKeys;
 
@@ -68,21 +69,37 @@ public sealed class CreateApiKeyCommandValidator : AbstractValidator<CreateApiKe
 public sealed class CreateApiKeyCommandHandler : IRequestHandler<CreateApiKeyCommand, Result<CreatedApiKeyDto>>
 {
     private readonly ICurrentUserService _currentUser;
+    private readonly IWorkspaceRepository _workspaces;
     private readonly IApiKeyRepository _apiKeys;
     private readonly IUnitOfWork _unitOfWork;
 
     public CreateApiKeyCommandHandler(
         ICurrentUserService currentUser,
+        IWorkspaceRepository workspaces,
         IApiKeyRepository apiKeys,
         IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
+        _workspaces = workspaces;
         _apiKeys = apiKeys;
         _unitOfWork = unitOfWork;
     }
 
     public async Task<Result<CreatedApiKeyDto>> Handle(CreateApiKeyCommand request, CancellationToken ct)
     {
+        var workspace = await _workspaces.GetByIdAsync(_currentUser.WorkspaceId, ct);
+        if (workspace is not null)
+        {
+            var limits = PlanCatalog.GetLimits(workspace.Plan);
+            var usage = await _workspaces.GetUsageCountsAsync(workspace.Id, ct);
+            if (usage.ActiveApiKeys >= limits.MaxApiKeys)
+            {
+                return Result.Failure<CreatedApiKeyDto>(Error.Forbidden(
+                    "Quota.ApiKeysExceeded",
+                    $"Your {limits.DisplayName} plan allows up to {limits.MaxApiKeys} active API keys."));
+            }
+        }
+
         DateTime? expiresAt = request.ExpiresInDays.HasValue
             ? DateTime.UtcNow.AddDays(request.ExpiresInDays.Value)
             : null;

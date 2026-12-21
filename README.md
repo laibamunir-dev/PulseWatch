@@ -51,10 +51,15 @@ docker compose up --build
 - **SLA Error Budgets & Proactive Maintenance Recommendations:** Track per-monitor SLA targets (`/api/v1/intelligence/sla`) with allowed/consumed/remaining error budgets, and get automated maintenance recommendations (`/api/v1/intelligence/recommendations`) based on recurring outages, deployment regressions, SSL risks, SLA breaches, and slow latency.
 - **Programmatic API Keys & Dual Authentication:** Create/revoke SHA-256 hashed API keys (`/api/v1/api-keys`) with `SmartAuth` PolicyScheme allowing every endpoint to authenticate seamlessly via either JWT Bearer tokens or `X-Api-Key` headers.
 
+## Phase 6 Features Implemented
+- **Subscription Plans & Usage Quotas:** Three SaaS tiers (`Free`, `Freelancer`, `Agency`) defined in `PlanCatalog`, enforced across Clients, Monitors (count + minimum check interval), Alert Channels, Status Pages, and API Keys, with billing usage & plan upgrade endpoints (`/api/v1/billing/plans`, `/usage`, `/plan`).
+- **OpenTelemetry Observability & Deep Health Checks:** Distributed tracing (`PulseWatch.Monitoring` ActivitySource) and custom metrics (`pulsewatch.checks.executed`, `pulsewatch.checks.duration.ms`, `pulsewatch.incidents.opened`, `pulsewatch.incidents.resolved`) with optional OTLP export, plus `/health/live` and `/health/ready` (PostgreSQL connectivity) probes.
+- **Production Hardening & CI:** Security response headers middleware, non-root `USER app` container runtime, VS Code REST Client collection (`PulseWatch.http`), and automated GitHub Actions CI (`.github/workflows/ci.yml`) running restore, build, unit tests, and Docker build on every push.
+
 ## Roadmap
 - **Phase 1 (Done):** Auth, Workspaces, Clients, Monitors, SSRF-safe Background Worker, Failure Verification, Diagnostics, Agency Overview, SignalR.
 - **Phase 2 (Done):** Incident assignment, status workflow & timeline, enriched diagnostics, Maintenance windows, dedicated SSL certificate monitoring.
 - **Phase 3 (Done):** Email/Discord/Slack/Webhook alerts with Polly retries, Public/Private Status Pages, Daily Uptime Rollups & 30/60/90-day Analytics.
 - **Phase 4 (Done):** Client Maintenance Logs, Read-Only Client Portal, Downloadable PDF Reports (`QuestPDF`).
 - **Phase 5 (Done):** GitHub Deployment Webhooks, Deployment-to-Incident Correlation, SLA Compliance & Recommendations, Programmatic API Keys.
-- **Phase 6:** Plans/Usage Limits & Production Deployment.
+- **Phase 6 (Done):** Subscription Plans & Usage Quotas, OpenTelemetry Observability, Health Probes, Security Hardening, and GitHub Actions CI.
