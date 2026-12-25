@@ -8,3 +8,5 @@ obj/
 .env
 appsettings.Local.json
 TestResults/
+frontend/node_modules/
+frontend/dist/
