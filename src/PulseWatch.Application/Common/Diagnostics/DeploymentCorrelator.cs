@@ -83,8 +83,8 @@ public static class SlaCalculator
         int periodDays,
         int totalDowntimeSeconds)
     {
-        var periodSeconds = Math.Max(1, periodDays) * 86400.0;
-        var allowedDowntime = (int)Math.Floor(periodSeconds * ((100.0 - targetPercent) / 100.0));
+        var periodSeconds = (decimal)Math.Max(1, periodDays) * 86400m;
+        var allowedDowntime = (int)Math.Floor(periodSeconds * ((100m - (decimal)targetPercent) / 100m));
         var consumed = Math.Max(0, totalDowntimeSeconds);
         var remaining = Math.Max(0, allowedDowntime - consumed);
         var isCompliant = actualUptimePercent >= targetPercent && consumed <= allowedDowntime;
